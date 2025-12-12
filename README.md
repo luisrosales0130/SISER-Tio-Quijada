@@ -26,7 +26,7 @@ El proyecto sigue una arquitectura de tres capas, organizada dentro de la carpet
     ├── api/                    # Capa de Presentación: Controladores y rutas de la API REST
     │   └── orders_controller.py# Ejemplo de controlador para órdenes
     ├── core/                   # Capa de Lógica de Negocio: Reglas de negocio, servicios, validaciones
-    │   └── cotizador_servicio.py# Lógica de cotización de ejemplo
+    │   └── taller_servicio.py  # Lógica de negocio principal (citas, stock)
     ├── database/               # Capa de Acceso a Datos: Modelos de datos y lógica de interacción con la DB
     │   └── models.py           # Modelos de ejemplo (Vehiculo, Repuesto, OrdenTrabajo)
     └── utils/                  # Utilidades: Funciones genéricas, helpers
@@ -91,6 +91,58 @@ Una vez que el backend esté en funcionamiento, la API estará disponible en `ht
     GET http://localhost:5000/api/orders
     ```
     Retornará un JSON de ejemplo: `[{"id": 1, "description": "Sample Order"}]`
+
+## 🧪 Pruebas
+
+Hay dos maneras de probar la aplicación:
+
+### 1. Prueba Rápida de la Lógica (Sin Docker)
+
+Este método ejecuta únicamente el archivo de la lógica de negocio para una verificación rápida.
+
+Desde la raíz del proyecto, ejecuta:
+```bash
+python src/core/taller_servicio.py
+```
+Esto ejecutará el bloque de ejemplo dentro del archivo, mostrando en la consola el flujo de creación de una orden, uso de stock y cálculo de total.
+
+### 2. Prueba Completa de la Aplicación (Con Docker y API)
+
+Este método prueba la aplicación completa, interactuando con los endpoints de la API.
+
+**A. Agendar una nueva cita:**
+```bash
+curl -X POST http://localhost:5000/api/agendar \
+-H "Content-Type: application/json" \
+-d '{
+    "placa": "ABC-456",
+    "marca": "Chevrolet",
+    "modelo": "Spark",
+    "anio": 2018,
+    "propietario": "Maria Lopez",
+    "descripcion": "Revisión de frenos"
+}'
+```
+*   **Respuesta esperada:** `{"mensaje":"Cita agendada con éxito","orden_id":1,"estado":"Pendiente"}`
+
+**B. Consultar el stock de un repuesto:**
+```bash
+curl http://localhost:5000/api/stock/pastillas_de_freno
+```
+*   **Respuesta esperada:** `{"repuesto":"pastillas_de_freno","stock":20}`
+
+**C. Finalizar la orden y calcular el total (usando el `orden_id: 1` creado antes):**
+```bash
+curl -X POST http://localhost:5000/api/orden/1/total \
+-H "Content-Type: application/json" \
+-d '{
+    "costo_mano_obra": 60.0,
+    "repuestos_usados": [
+        ["pastillas_de_freno", 4]
+    ]
+}'
+```
+*   **Respuesta esperada:** `{"mensaje":"Orden finalizada","orden_id":1,"costo_total":360.0}`
 
 ## 🛑 Detener los Servicios
 

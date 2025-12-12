@@ -22,25 +22,34 @@ def agendar_cita_api():
         return jsonify({"error": "Cuerpo de la petición vacío"}), 400
 
     try:
+        # Sanitización simple: eliminar espacios en blanco al inicio y al final
+        placa = data.get('placa', '').strip()
+        marca = data.get('marca', '').strip()
+        modelo = data.get('modelo', '').strip()
+        propietario = data.get('propietario', '').strip()
+        descripcion = data.get('descripcion', '').strip()
+        
         vehiculo = Vehiculo(
-            placa=data['placa'],
-            marca=data['marca'],
-            modelo=data['modelo'],
-            anio=data['anio'],
-            propietario_nombre=data['propietario']
+            placa=placa,
+            marca=marca,
+            modelo=modelo,
+            anio=int(data['anio']),
+            propietario_nombre=propietario
         )
+        
         orden = servicio.agendar_cita(
             vehiculo=vehiculo,
-            descripcion=data['descripcion'],
+            descripcion=descripcion,
             fecha=datetime.date.today()
         )
+        
         return jsonify({
             "mensaje": "Cita agendada con éxito",
             "orden_id": orden.id_orden,
             "estado": orden.estado
         }), 201
-    except (KeyError, TypeError) as e:
-        return jsonify({"error": f"Datos inválidos: {e}"}), 400
+    except (ValueError, KeyError, TypeError) as e:
+        return jsonify({"error": f"Datos inválidos o faltantes: {e}"}), 400
 
 @api_blueprint.route('/stock/<nombre_repuesto>', methods=['GET'])
 def consultar_stock_api(nombre_repuesto: str):
@@ -63,16 +72,26 @@ def calcular_total_api(id_orden: int):
         return jsonify({"error": "Se requiere 'costo_mano_obra' en el cuerpo de la petición"}), 400
     
     try:
+        costo_mano_obra = float(data['costo_mano_obra'])
+
         # Opcionalmente, se podrían añadir repuestos aquí antes de calcular el total
         if 'repuestos_usados' in data:
+            # Validar que repuestos_usados sea una lista
+            if not isinstance(data['repuestos_usados'], list):
+                raise ValueError("El campo 'repuestos_usados' debe ser una lista de tuplas.")
             servicio.usar_repuestos(id_orden, [tuple(item) for item in data['repuestos_usados']])
 
-        total = servicio.calcular_total_orden(id_orden, float(data['costo_mano_obra']))
+        total = servicio.calcular_total_orden(id_orden, costo_mano_obra)
         orden = servicio.ordenes_trabajo[id_orden]
+        
         return jsonify({
             "mensaje": "Orden finalizada",
             "orden_id": orden.id_orden,
             "costo_total": total
         })
-    except (ValueError, KeyError) as e:
-        return jsonify({"error": str(e)}), 404
+    except ValueError as e:
+        # Errores de validación (ej. costo negativo, orden no encontrada)
+        return jsonify({"error": str(e)}), 400
+    except (KeyError, TypeError) as e:
+        # Errores en la estructura del JSON
+        return jsonify({"error": f"Datos inválidos o faltantes en la petición: {e}"}), 400

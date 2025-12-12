@@ -26,9 +26,12 @@ class TallerServicio:
     def agendar_cita(self, vehiculo: Vehiculo, descripcion: str, fecha: datetime.date) -> OrdenTrabajo:
         """
         Agenda una nueva cita, creando una Orden de Trabajo.
+        Valida que los datos de entrada sean correctos.
         """
         if not isinstance(vehiculo, Vehiculo):
             raise TypeError("El objeto 'vehiculo' no es válido.")
+        if not descripcion or not descripcion.strip():
+            raise ValueError("La descripción de la cita no puede estar vacía.")
 
         nueva_orden = OrdenTrabajo(
             id_orden=self.next_orden_id,
@@ -81,7 +84,11 @@ class TallerServicio:
     def calcular_total_orden(self, id_orden: int, costo_mano_obra: float) -> float:
         """
         Calcula el costo total de una orden de trabajo (repuestos + mano de obra).
+        Valida que el costo de mano de obra sea válido.
         """
+        if costo_mano_obra < 0:
+            raise ValueError("El costo de mano de obra no puede ser negativo.")
+        
         orden = self.ordenes_trabajo.get(id_orden)
         if not orden:
             raise ValueError(f"No se encontró la orden con ID {id_orden}.")
